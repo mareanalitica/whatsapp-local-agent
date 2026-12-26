@@ -1,7 +1,13 @@
 import Fastify from 'fastify';
-import { assistantGraph } from './graph/index.js';
-import { parseWebhook, sendWhatsApp } from './channels/evogo.js';
-import { startConversationTrace, flushTraces } from './observability/langfuse.js';
+import { loadVaultSecrets } from './config/vault.js';
+
+// Secrets first, then the modules that read them at import time.
+await loadVaultSecrets();
+const { assistantGraph } = await import('./graph/index.js');
+const { parseWebhook, sendWhatsApp } = await import('./channels/evogo.js');
+const { startConversationTrace, flushTraces } = await import(
+  './observability/langfuse.js'
+);
 
 const app = Fastify({ logger: true });
 

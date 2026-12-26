@@ -30,7 +30,11 @@ export async function executeTool(
   const tool = findTool(name);
   if (!tool) throw new Error(`Tool not registered: ${name}`);
 
-  const response = await fetch(tool.endpoint, {
+  // In Docker the mock tools live on another container, not localhost.
+  const endpoint = process.env.TOOLS_BASE_URL
+    ? tool.endpoint.replace('http://localhost:4000', process.env.TOOLS_BASE_URL)
+    : tool.endpoint;
+  const response = await fetch(endpoint, {
     method: tool.method,
     headers: { 'content-type': 'application/json' },
     body: tool.method === 'POST' ? JSON.stringify(args) : undefined,
