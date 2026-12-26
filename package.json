@@ -23,10 +23,11 @@
   "name": "whatsapp-local-agent",
   "private": true,
   "scripts": {
+    "build": "tsc",
     "dev": "tsx watch --env-file=.env src/index.ts",
     "eval": "tsx evals/run-evals.ts",
     "mock-tools": "tsx src/tools/mock-server.ts",
-    "start": "tsx --env-file=.env src/index.ts",
+    "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "ingest": "tsx --env-file=.env src/rag/ingest.ts",
     "eval:rag": "tsx --env-file=.env evals/run-rag-evals.ts",
