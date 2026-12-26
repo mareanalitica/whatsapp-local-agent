@@ -1,0 +1,4 @@
+[
+  { "input": "What is on my agenda today?", "mustMention": ["standup"] },
+  { "input": "How are my recent orders?", "mustMention": ["paid"] }
+]
