@@ -1,0 +1,17 @@
+[
+  {
+    "question": "When does the owner take client calls?",
+    "expectedSource": "docs/example-knowledge.md",
+    "mustMention": ["13:00", "17:00"]
+  },
+  {
+    "question": "What happens to an order pending for more than a day?",
+    "expectedSource": "docs/example-knowledge.md",
+    "mustMention": ["reminder"]
+  },
+  {
+    "question": "What is the capital of France?",
+    "expectedSource": null,
+    "mustMention": ["do not have"]
+  }
+]
