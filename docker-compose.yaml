@@ -4,7 +4,8 @@
 # The script generates secrets, stores them in Vault, records only their
 # SHA-256 fingerprints in .env, renders .env.runtime for Compose, and
 # writes the Traefik routing for the standard subdomains:
-#   app, api, n8n, webhook, evogo, clickhouse, secret
+#   auth, app, api, n8n, webhook, evogo, clickhouse, secret
+# Internal UIs sit behind Keycloak group RBAC through oauth2-proxy.
 name: whatsapp-local-agent
 
 x-langfuse-env: &langfuse-env
@@ -59,12 +60,63 @@ services:
       VAULT_ADDR: http://127.0.0.1:8200
     ports:
       # Loopback only, for scripts/run.sh bootstrap. Public access is
-      # secret.<domain> through Traefik, behind basic auth plus Vault login.
+      # secret.<domain> through Traefik, behind Keycloak group RBAC.
       - "127.0.0.1:${VAULT_PORT:-8200}:8200"
     volumes:
       - ./infra/vault/vault.hcl:/vault/config/vault.hcl:ro
       - vault-data:/vault/file
       - vault-logs:/vault/logs
+    networks: [edge, internal]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    restart: unless-stopped
+    command: start --import-realm
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: postgres
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/run.sh first}
+      KC_HOSTNAME: ${AUTH_URL:-http://auth.localhost:8080}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run scripts/run.sh first}
+    volumes:
+      # Rendered by scripts/run.sh from infra/keycloak/realm-template.json
+      # with the client secrets that live in Vault. Import is first-boot
+      # only; later group changes happen in the Keycloak console.
+      - ./.runtime/keycloak:/opt/keycloak/data/import:ro
+    networks: [edge, internal]
+
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.8.1
+    restart: unless-stopped
+    depends_on: [keycloak]
+    environment:
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_CLIENT_ID: internal-apps
+      OAUTH2_PROXY_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?run scripts/run.sh first}
+      OAUTH2_PROXY_COOKIE_SECRET: ${OAUTH2_COOKIE_SECRET:?run scripts/run.sh first}
+      OAUTH2_PROXY_COOKIE_DOMAINS: ${OAUTH_COOKIE_DOMAIN:-.localhost}
+      OAUTH2_PROXY_COOKIE_SECURE: ${OAUTH_COOKIE_SECURE:-false}
+      OAUTH2_PROXY_WHITELIST_DOMAINS: ${OAUTH_COOKIE_DOMAIN:-.localhost}
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${AUTH_URL:-http://auth.localhost:8080}/realms/empresa
+      OAUTH2_PROXY_SKIP_OIDC_DISCOVERY: "true"
+      OAUTH2_PROXY_LOGIN_URL: ${AUTH_URL:-http://auth.localhost:8080}/realms/empresa/protocol/openid-connect/auth
+      OAUTH2_PROXY_REDEEM_URL: http://keycloak:8080/realms/empresa/protocol/openid-connect/token
+      OAUTH2_PROXY_PROFILE_URL: http://keycloak:8080/realms/empresa/protocol/openid-connect/userinfo
+      OAUTH2_PROXY_OIDC_JWKS_URL: http://keycloak:8080/realms/empresa/protocol/openid-connect/certs
+      OAUTH2_PROXY_OIDC_AUDIENCE_CLAIMS: azp
+      OAUTH2_PROXY_SCOPE: openid profile email
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
+      OAUTH2_PROXY_UPSTREAMS: static://202
     networks: [edge, internal]
 
   app:
