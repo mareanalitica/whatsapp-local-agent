@@ -101,22 +101,32 @@ Standard subdomains, local mode uses the same names on `localhost:8080`:
 
 | Subdomain | Service |
 | --- | --- |
-| `app` | Langfuse UI |
+| `auth` | Keycloak login and admin console |
+| `app` | Langfuse UI, group protected |
 | `api` | Assistant API and EvoGo webhook |
-| `n8n` | n8n editor |
+| `n8n` | n8n editor, group protected |
 | `webhook` | n8n webhooks |
-| `evogo` | Evolution Go |
-| `clickhouse` | ClickHouse, behind basic auth |
-| `secret` | Vault UI, behind basic auth plus Vault login |
+| `evogo` | Evolution Go, group protected |
+| `clickhouse` | ClickHouse, group protected |
+| `secret` | Vault UI, group protected |
 
-Basic auth user is `admin`, the password is `ADMIN_PASSWORD` inside
-Vault. The Vault unseal key and root token land in `.vault/init.json`:
+Internal UIs sit behind the Keycloak RBAC module: one realm per
+business, one group per department, Traefik and oauth2-proxy checking
+the group before the request reaches the system. The accounting
+template, matrix and adaptation guide live in
+[docs/keycloak-rbac.md](docs/keycloak-rbac.md). First login is user
+`admin` in the `empresa` realm, temporary password
+`KEYCLOAK_REALM_ADMIN_PASSWORD` in Vault.
+
+The Vault unseal key and root token land in `.vault/init.json`:
 back that file up offline and never commit it. On the VPS, Traefik
 gets Lets Encrypt certificates for every subdomain.
 
-First run checklist: open `app`, create the Langfuse user and project,
-put its keys in `.env` and rerun the script. Pair WhatsApp in `evogo`
-and point its webhook to `api` at `POST /webhook/evogo`.
+First run checklist: open `auth`, change the admin password and create
+people in their department groups. Open `app`, create the Langfuse
+user and project, put its keys in `.env` and rerun the script. Pair
+WhatsApp in `evogo` and point its webhook to `api` at
+`POST /webhook/evogo`.
 
 Other commands: `bash scripts/run.sh status`, `logs`, `down`, `check`.
 

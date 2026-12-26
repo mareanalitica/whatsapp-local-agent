@@ -1,0 +1,135 @@
+{
+  "realm": "empresa",
+  "displayName": "__COMPANY_NAME__",
+  "enabled": true,
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "maxFailureWaitSeconds": 900,
+  "failureFactor": 10,
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 28800,
+  "ssoSessionMaxLifespan": 36000,
+  "roles": {
+    "realm": [
+      { "name": "admin", "description": "Administra acessos e sistemas internos" },
+      { "name": "ti", "description": "Opera a infraestrutura e as automacoes" },
+      { "name": "contador", "description": "Rotina contabil" },
+      { "name": "fiscal", "description": "Rotina fiscal e tributaria" },
+      { "name": "folha", "description": "Departamento pessoal e folha" },
+      { "name": "financeiro", "description": "Contas a pagar, receber e caixa" },
+      { "name": "auditor", "description": "Leitura e conferencia, sem operar" },
+      { "name": "cliente", "description": "Cliente externo, somente portal do cliente" }
+    ]
+  },
+  "groups": [
+    {
+      "name": "empresa",
+      "subGroups": [
+        { "name": "admin", "realmRoles": ["admin"] },
+        { "name": "ti", "realmRoles": ["ti"] },
+        { "name": "contabilidade", "realmRoles": ["contador"] },
+        { "name": "fiscal", "realmRoles": ["fiscal"] },
+        { "name": "folha", "realmRoles": ["folha"] },
+        { "name": "financeiro", "realmRoles": ["financeiro"] },
+        { "name": "auditoria", "realmRoles": ["auditor"] },
+        { "name": "clientes", "realmRoles": ["cliente"] }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "email": "admin@empresa.local",
+      "firstName": "Admin",
+      "lastName": "Empresa",
+      "enabled": true,
+      "emailVerified": true,
+      "groups": ["/empresa/admin"],
+      "requiredActions": ["UPDATE_PASSWORD"],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "__REALM_ADMIN_PASSWORD__",
+          "temporary": true
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "internal-apps",
+      "name": "Internal apps behind Traefik",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "__OIDC_CLIENT_SECRET__",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": __REDIRECT_URIS__,
+      "webOrigins": __WEB_ORIGINS__,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": __WEB_ORIGINS_PLUS__
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "internal-apps",
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "api",
+      "name": "Internal API, machine to machine",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "__API_CLIENT_SECRET__",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}
