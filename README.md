@@ -4,7 +4,7 @@ A personal AI assistant on WhatsApp, built as a reference implementation of LLM 
 
 ## What this project demonstrates
 
-- **Agent orchestration with LangGraph**: a state graph with router, planner, tool, critic and responder nodes. No giant prompt.
+- **Agent orchestration with LangGraph**: a state graph with router, tool, draft and critic nodes. No giant prompt.
 - **Multi-model providers behind one interface**: OpenAI as primary, Ollama for local development, automatic fallback. A cheap model classifies, a strong model answers.
 - **Output quality by design**: structured outputs validated with Zod schemas, a critic node that scores every answer before it is sent and sends it back for correction when the score is low, input and output guardrails, versioned prompts in Langfuse, and evals running in CI.
 - **Observability with Langfuse**: one trace per conversation, one span per graph node, with cost, tokens, latency and critic score recorded.
@@ -20,18 +20,17 @@ A personal AI assistant on WhatsApp, built as a reference implementation of LLM 
 
 ```
 WhatsApp -> EvoGo -> webhook -> idempotency check
-  -> LangGraph: router -> planner -> tool -> critic -> responder
-  -> Langfuse: trace per conversation, span per node, critic score
+  -> LangGraph: router -> tool -> draft -> critic
+  -> Langfuse: trace per conversation, critic score
   -> reply -> EvoGo -> WhatsApp
 ```
 
 Graph nodes:
 
-- `router` classifies intent and decides whether a tool is needed.
-- `planner` picks a registered tool and builds its arguments.
-- `tool` executes the tool through its API, with timeout and response validation.
-- `critic` scores the draft answer: did it answer the question, did it use the tool data, is the tone right. Low score loops back for correction, with a bounded number of attempts.
-- `responder` formats the final message for WhatsApp and sends it.
+- `router` classifies intent and picks a registered tool when one is needed.
+- `tool` executes the tool through its API, with a timeout.
+- `draft` writes the answer with the strong model, using the tool data.
+- `critic` scores the draft answer: did it answer the question, did it use the tool data, is the tone right. Low score loops back to `draft` for correction, with a bounded number of attempts.
 
 ## Quality gates
 
@@ -75,23 +74,67 @@ Register a tool in `tools.config.json`:
 
 Two example tools ship with a mock server, so the project runs end to end without any real system behind it.
 
-## Running locally
+## Running it: one bash script, local or VPS
+
+Local, same stack as the VPS:
 
 ```bash
-cp .env.example .env   # fill in your keys, never commit .env
-docker compose up -d   # Langfuse self-hosted + Ollama
-npm install
-npm run dev
+bash scripts/run.sh local
 ```
 
-Then point your EvoGo instance webhook to `POST /webhook/evogo` and send yourself a WhatsApp message. Open the Langfuse UI at `http://localhost:3000` to see the trace.
+On a VPS, with DNS for the subdomains below pointing at the server:
+
+```bash
+bash scripts/run.sh vps --domain example.com --email you@example.com
+```
+
+The script creates `.env` when missing, generates every infrastructure
+secret, initializes HashiCorp Vault, stores the secrets there, writes
+only their SHA-256 fingerprints into `.env`, renders the Traefik routes,
+builds the app image and starts everything. Secrets you type into
+`.env` once, such as `OPENAI_API_KEY`, are moved into Vault on that run
+and scrubbed from the file. The app reads its secrets from Vault with
+AppRole at startup and verifies each one against its `.env` fingerprint.
+A hash proves a value matches, it cannot recover it.
+
+Standard subdomains, local mode uses the same names on `localhost:8080`:
+
+| Subdomain | Service |
+| --- | --- |
+| `app` | Langfuse UI |
+| `api` | Assistant API and EvoGo webhook |
+| `n8n` | n8n editor |
+| `webhook` | n8n webhooks |
+| `evogo` | Evolution Go |
+| `clickhouse` | ClickHouse, behind basic auth |
+| `secret` | Vault UI, behind basic auth plus Vault login |
+
+Basic auth user is `admin`, the password is `ADMIN_PASSWORD` inside
+Vault. The Vault unseal key and root token land in `.vault/init.json`:
+back that file up offline and never commit it. On the VPS, Traefik
+gets Lets Encrypt certificates for every subdomain.
+
+First run checklist: open `app`, create the Langfuse user and project,
+put its keys in `.env` and rerun the script. Pair WhatsApp in `evogo`
+and point its webhook to `api` at `POST /webhook/evogo`.
+
+Other commands: `bash scripts/run.sh status`, `logs`, `down`, `check`.
+
+## Jenkins build
+
+`Jenkinsfile` is the own-build pipeline: validate the script and
+compose file, typecheck, compile, record secret fingerprints as a
+build artifact (hashes only, never values), build the Docker image
+tagged by build number and commit, optionally push it, and deploy
+through the same `scripts/run.sh` after a manual approval. The agent
+needs Docker with Compose v2 and Node 22.
 
 ## Architecture decisions
 
 - **One trace per conversation, one span per node.** A single global trace mixes everything and makes cost attribution impossible.
 - **Idempotency on the webhook.** WhatsApp providers redeliver events. The message id is the deduplication key.
 - **Bounded everything.** Timeout and max attempts on every node and tool call. Nothing runs forever.
-- **Secrets only through environment variables.** `.env.example` documents names, never values.
+- **Secrets live in Vault.** `.env` holds configuration and SHA-256 fingerprints, the image holds no secret, and the model never sees a key: keys stay in the backend and travel only in API headers.
 - **Provider interface, not provider lock-in.** Swapping OpenAI for a local Ollama model is a config change, and the eval suite proves quality did not drop.
 
 ## Out of scope for this version
