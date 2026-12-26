@@ -1,1 +1,37 @@
-{"dependencies":{"@langchain/core":"^0.3.0","@langchain/langgraph":"^0.2.0","@langchain/openai":"^0.3.0","fastify":"^5.2.2","langfuse":"^3.37.1","openai":"^4.91.1","zod":"^3.24.0"},"description":"Personal WhatsApp AI assistant with LangGraph orchestration, Langfuse observability, multi-model providers and API-registered tools","devDependencies":{"@types/node":"^22.0.0","tsx":"^4.19.0","typescript":"^5.7.0"},"engines":{"node":">=22"},"name":"whatsapp-local-agent","private":true,"scripts":{"dev":"tsx watch --env-file=.env src/index.ts","eval":"tsx evals/run-evals.ts","mock-tools":"tsx src/tools/mock-server.ts","start":"tsx --env-file=.env src/index.ts","typecheck":"tsc --noEmit"},"type":"module","version":"0.1.0"}
+{
+  "dependencies": {
+    "@langchain/core": "^0.3.0",
+    "@langchain/langgraph": "^0.2.0",
+    "@langchain/openai": "^0.3.0",
+    "fastify": "^5.2.2",
+    "langfuse": "^3.37.1",
+    "openai": "^4.91.1",
+    "zod": "^3.24.0",
+    "pg": "^8.13.0",
+    "@modelcontextprotocol/sdk": "^1.0.0"
+  },
+  "description": "Personal WhatsApp AI assistant with LangGraph orchestration, Langfuse observability, multi-model providers and API-registered tools",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "@types/pg": "^8.11.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "name": "whatsapp-local-agent",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/index.ts",
+    "eval": "tsx evals/run-evals.ts",
+    "mock-tools": "tsx src/tools/mock-server.ts",
+    "start": "tsx --env-file=.env src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "ingest": "tsx --env-file=.env src/rag/ingest.ts",
+    "eval:rag": "tsx --env-file=.env evals/run-rag-evals.ts",
+    "mcp": "tsx --env-file=.env src/mcp/server.ts"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
