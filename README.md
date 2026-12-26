@@ -10,6 +10,11 @@ A personal AI assistant on WhatsApp, built as a reference implementation of LLM 
 - **Observability with Langfuse**: one trace per conversation, one span per graph node, with cost, tokens, latency and critic score recorded.
 - **Custom tools through an API**: tools are registered in a config file with endpoint and schema. The agent can only call registered, permitted tools.
 - **WhatsApp channel via EvoGo** (Evolution Go), with webhook idempotency so a redelivered event never produces a duplicate reply.
+- **RAG with citations**: structure-aware chunking, swappable embeddings, pgvector hybrid search (vector plus keyword, reciprocal rank fusion), and grounded answers that cite sources or refuse when the documents do not cover the question.
+- **RAG and agent evals**: datasets covering retrieval, faithfulness and refusal, scores in Langfuse, and a CI quality gate.
+- **MCP server**: the same registered tools serve the LangGraph agent and any MCP client.
+- **Memory and human-in-the-loop**: rolling conversation summary, and sensitive actions pause for owner confirmation on WhatsApp.
+- **Guardrails**: prompt injection detection, PII masking, and a per-conversation cost budget.
 
 ## Architecture
 
@@ -34,6 +39,25 @@ Graph nodes:
 - The critic score is stored in Langfuse, so quality is measurable over time, per model and per prompt version.
 - Prompts are versioned in Langfuse, not hardcoded strings.
 - The eval dataset in `evals/` runs in CI. A prompt change that lowers the score does not merge.
+
+## RAG
+
+```bash
+npm run ingest -- docs/example-knowledge.md
+npm run eval:rag
+```
+
+Documents are chunked by structure, embedded with OpenAI or a local Ollama model, and stored in pgvector. Retrieval fuses vector similarity with full-text keyword search, so exact names and codes are not blurred by embeddings. Answers cite their sources, and questions outside the documents get an honest refusal instead of a hallucination.
+
+## Model comparison
+
+Same eval dataset, run per provider. Fill this table from Langfuse scores after each run.
+
+| Provider | Model | Eval score | Avg latency | Cost per conversation |
+| --- | --- | --- | --- | --- |
+| OpenAI | gpt-4o | | | |
+| OpenAI | gpt-4o-mini | | | |
+| Ollama | gemma:2b | | | |
 
 ## Custom tools
 
