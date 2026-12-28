@@ -15,6 +15,7 @@ A personal AI assistant on WhatsApp, built as a reference implementation of LLM 
 - **MCP server**: the same registered tools serve the LangGraph agent and any MCP client.
 - **Memory and human-in-the-loop**: rolling conversation summary, and sensitive actions pause for owner confirmation on WhatsApp.
 - **Guardrails**: prompt injection detection, PII masking, and a per-conversation cost budget.
+- **Skills and evals library**: 13 Agent Skills organized by technology and project, each with an eval dataset and rubric, structurally validated in one command.
 
 ## Architecture
 
@@ -138,6 +139,25 @@ build artifact (hashes only, never values), build the Docker image
 tagged by build number and commit, optionally push it, and deploy
 through the same `scripts/run.sh` after a manual approval. The agent
 needs Docker with Compose v2 and Node 22.
+
+## Skills and evals library
+
+Reusable Agent Skills with a matching eval dataset per skill,
+organized by technology and project under `skills/` and mirrored in
+`evals/skills/`: code quality, TypeScript/Node, Java, Python, Go,
+infrastructure and SSH operations, and operating this project
+itself. Each case carries expected behavior, forbidden behavior and
+a weighted rubric with a 0.80 gate.
+
+```bash
+npm run eval:skills
+```
+
+That command validates the library structure and eval datasets. It
+does not score a model; the cases are ready to run against an agent,
+and no model score is claimed until that run happens. Catalog and
+format: [docs/skills-and-evals.md](docs/skills-and-evals.md), index
+in [skills/README.md](skills/README.md).
 
 ## Architecture decisions
 
