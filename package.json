@@ -31,7 +31,8 @@
     "typecheck": "tsc --noEmit",
     "ingest": "tsx --env-file=.env src/rag/ingest.ts",
     "eval:rag": "tsx --env-file=.env evals/run-rag-evals.ts",
-    "mcp": "tsx --env-file=.env src/mcp/server.ts"
+    "mcp": "tsx --env-file=.env src/mcp/server.ts",
+    "eval:skills": "node evals/validate-skills.mjs"
   },
   "type": "module",
   "version": "0.1.0"
